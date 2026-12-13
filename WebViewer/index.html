@@ -27,7 +27,7 @@
 
   if (!hasWebCodecs) {
     // Broadway renders into its own canvas; replace the placeholder.
-    player = new Player({ useWorker: false, webgl: "auto", size: { width: 1280, height: 720 } });
+    player = new Player({ useWorker: true, workerFile: "Decoder.js", webgl: "auto", size: { width: 1280, height: 720 } });
     canvas.parentNode.removeChild(canvas);
     canvas = player.canvas;
     document.body.appendChild(canvas);

@@ -75,12 +75,12 @@ final class H264Encoder {
         set(kVTCompressionPropertyKey_RealTime, kCFBooleanTrue)
         set(kVTCompressionPropertyKey_ProfileLevel, kVTProfileLevel_H264_Baseline_AutoLevel)
         set(kVTCompressionPropertyKey_AllowFrameReordering, kCFBooleanFalse)
-        set(kVTCompressionPropertyKey_MaxKeyFrameInterval, 30 as CFNumber)
-        set(kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration, 1 as CFNumber)
+        set(kVTCompressionPropertyKey_MaxKeyFrameInterval, 90 as CFNumber)
+        set(kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration, 3 as CFNumber)
         set(kVTCompressionPropertyKey_ExpectedFrameRate, 30 as CFNumber)
-        set(kVTCompressionPropertyKey_AverageBitRate, 3_500_000 as CFNumber)
-        // Peak cap: ~5.25 Mbps over one second (bytes, seconds).
-        set(kVTCompressionPropertyKey_DataRateLimits, [5_250_000 / 8, 1] as CFArray)
+        set(kVTCompressionPropertyKey_AverageBitRate, 2_000_000 as CFNumber)
+        // Peak cap: 2.5 Mbps over one second (bytes, seconds).
+        set(kVTCompressionPropertyKey_DataRateLimits, [2_500_000 / 8, 1] as CFArray)
         VTCompressionSessionPrepareToEncodeFrames(s)
 
         session = s
