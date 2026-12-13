@@ -30,15 +30,12 @@ final class H264Encoder {
     private func createSession(width: Int32, height: Int32) -> Bool {
         invalidate()
         var newSession: VTCompressionSession?
-        let spec: [CFString: Any] = [
-            kVTVideoEncoderSpecification_EnableHardwareAcceleratedVideoEncoder: true
-        ]
         let status = VTCompressionSessionCreate(
             allocator: nil,
             width: width,
             height: height,
             codecType: kCMVideoCodecType_H264,
-            encoderSpecification: spec as CFDictionary,
+            encoderSpecification: nil,
             imageBufferAttributes: nil,
             compressedDataAllocator: nil,
             outputCallback: nil,
