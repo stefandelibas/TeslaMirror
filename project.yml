@@ -31,6 +31,12 @@ targets:
       - path: BroadcastExtension
       - path: WebViewer/index.html
         buildPhase: resources
+      - path: WebViewer/Player.js
+        buildPhase: resources
+      - path: WebViewer/Decoder.js
+        buildPhase: resources
+      - path: WebViewer/YUVCanvas.js
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.local.teslamirror.app.broadcast

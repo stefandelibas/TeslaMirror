@@ -131,15 +131,25 @@ final class LocalStreamServer {
             }
         }
 
-        switch path {
-        case "/":
-            if let url = Bundle.main.url(forResource: "index", withExtension: "html"),
-               let body = try? Data(contentsOf: url) {
-                respond(client, status: "200 OK", contentType: "text/html; charset=utf-8", body: body)
+        let assets: [String: (name: String, ext: String, type: String)] = [
+            "/": ("index", "html", "text/html; charset=utf-8"),
+            "/index.html": ("index", "html", "text/html; charset=utf-8"),
+            "/Player.js": ("Player", "js", "application/javascript; charset=utf-8"),
+            "/Decoder.js": ("Decoder", "js", "application/javascript; charset=utf-8"),
+            "/YUVCanvas.js": ("YUVCanvas", "js", "application/javascript; charset=utf-8")
+        ]
+
+        if let asset = assets[path] {
+            if let url = Bundle.main.url(forResource: asset.name, withExtension: asset.ext),
+               let body = try? Data(contentsOf: url, options: .mappedIfSafe) {
+                respond(client, status: "200 OK", contentType: asset.type, body: body)
             } else {
                 respond(client, status: "404 Not Found", body: Data())
             }
-        case "/ws":
+            return
+        }
+
+        switch path {
             guard let key = headers["sec-websocket-key"],
                   headers["upgrade"]?.lowercased() == "websocket" else {
                 respond(client, status: "400 Bad Request", body: Data())
