@@ -103,7 +103,7 @@ final class H264Encoder {
             invalidate()
             if let rot = rot {
                 var rs: VTPixelRotationSession?
-                guard VTPixelRotationSessionCreate(allocator: nil, pixelRotationSessionOut: &rs) == noErr,
+                guard VTPixelRotationSessionCreate(nil, &rs) == noErr,
                       let r = rs else { return }
                 VTSessionSetProperty(r, key: kVTPixelRotationPropertyKey_Rotation, value: rot)
                 rotationSession = r
@@ -125,7 +125,7 @@ final class H264Encoder {
         if let r = rotationSession, let pool = pool {
             var out: CVPixelBuffer?
             guard CVPixelBufferPoolCreatePixelBuffer(nil, pool, &out) == kCVReturnSuccess, let dst = out,
-                  VTPixelRotationSessionRotateImage(r, source: source, destination: dst) == noErr
+                  VTPixelRotationSessionRotateImage(r, source, dst) == noErr
             else { return }
             input = dst
         }
