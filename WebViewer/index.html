@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TeslaMirror</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
-  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; object-fit: contain; background: #000; }
+  html, body { margin: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }
+  canvas { width: 100vw; height: 100vh; object-fit: contain; display: block; }
 </style>
 </head>
 <body>
@@ -29,7 +29,7 @@
           canvas.width = frame.displayWidth;
           canvas.height = frame.displayHeight;
         }
-        ctx.drawImage(frame, 0, 0);
+        ctx.drawImage(frame, 0, 0, canvas.width, canvas.height);
         frame.close();
       },
       error: function () { resetDecoder(); }

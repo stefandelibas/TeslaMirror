@@ -1,5 +1,6 @@
 import ReplayKit
 import CoreMedia
+import ImageIO
 
 final class SampleHandler: RPBroadcastSampleHandler {
     private var server: LocalStreamServer?
@@ -24,7 +25,12 @@ final class SampleHandler: RPBroadcastSampleHandler {
     override func processSampleBuffer(_ sampleBuffer: CMSampleBuffer, with sampleBufferType: RPSampleBufferType) {
         guard sampleBufferType == .video,
               let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
-        encoder?.encode(pixelBuffer)
+        var orientation = CGImagePropertyOrientation.up
+        if let n = CMGetAttachment(sampleBuffer, key: RPVideoSampleOrientationKey as CFString, attachmentModeOut: nil) as? NSNumber,
+           let o = CGImagePropertyOrientation(rawValue: n.uint32Value) {
+            orientation = o
+        }
+        encoder?.encode(pixelBuffer, orientation: orientation)
     }
 
     override func broadcastFinished() {

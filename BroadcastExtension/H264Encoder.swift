@@ -2,14 +2,17 @@ import Foundation
 import VideoToolbox
 import CoreMedia
 import CoreVideo
+import ImageIO
 
 final class H264Encoder {
     /// Called with an Annex-B access unit and whether it is an IDR keyframe.
     var onEncodedFrame: ((Data, Bool) -> Void)?
 
     private var session: VTCompressionSession?
-    private var sessionWidth: Int32 = 0
-    private var sessionHeight: Int32 = 0
+    private var rotationSession: VTPixelRotationSession?
+    private var pool: CVPixelBufferPool?
+    private var configKey: [Int32] = []
+    private var needsKeyframe = true
     private var frameCount: Int64 = 0
     private let startCode: [UInt8] = [0x00, 0x00, 0x00, 0x01]
 
@@ -27,8 +30,31 @@ final class H264Encoder {
         return (even(w * scale), even(h * scale))
     }
 
+    private func rotation(for o: CGImagePropertyOrientation) -> CFString? {
+        switch o {
+        case .up, .upMirrored: return nil
+        case .left, .leftMirrored: return kVTRotation_CW90
+        case .right, .rightMirrored: return kVTRotation_CCW90
+        case .down, .downMirrored: return kVTRotation_180
+        }
+    }
+
+    private func createPool(width: Int, height: Int, format: OSType) -> Bool {
+        let poolAttrs: [CFString: Any] = [kCVPixelBufferPoolMinimumBufferCountKey: 3]
+        let bufAttrs: [CFString: Any] = [
+            kCVPixelBufferPixelFormatTypeKey: format,
+            kCVPixelBufferWidthKey: width,
+            kCVPixelBufferHeightKey: height,
+            kCVPixelBufferIOSurfacePropertiesKey: [:] as [String: Any]
+        ]
+        var p: CVPixelBufferPool?
+        guard CVPixelBufferPoolCreate(nil, poolAttrs as CFDictionary, bufAttrs as CFDictionary, &p) == kCVReturnSuccess
+        else { return false }
+        pool = p
+        return true
+    }
+
     private func createSession(width: Int32, height: Int32) -> Bool {
-        invalidate()
         var newSession: VTCompressionSession?
         let status = VTCompressionSessionCreate(
             allocator: nil,
@@ -58,28 +84,67 @@ final class H264Encoder {
         VTCompressionSessionPrepareToEncodeFrames(s)
 
         session = s
-        sessionWidth = width
-        sessionHeight = height
         return true
     }
 
-    func encode(_ pixelBuffer: CVPixelBuffer) {
-        let (w, h) = targetSize(srcWidth: CVPixelBufferGetWidth(pixelBuffer),
-                                srcHeight: CVPixelBufferGetHeight(pixelBuffer))
-        if session == nil || w != sessionWidth || h != sessionHeight {
-            guard createSession(width: w, height: h) else { return }
+    func encode(_ source: CVPixelBuffer, orientation: CGImagePropertyOrientation = .up) {
+        let srcW = CVPixelBufferGetWidth(source)
+        let srcH = CVPixelBufferGetHeight(source)
+        let format = CVPixelBufferGetPixelFormatType(source)
+        let rot = rotation(for: orientation)
+        let swapped = rot == kVTRotation_CW90 || rot == kVTRotation_CCW90
+        let orientedW = swapped ? srcH : srcW
+        let orientedH = swapped ? srcW : srcH
+        let (w, h) = targetSize(srcWidth: orientedW, srcHeight: orientedH)
+
+        let key: [Int32] = [Int32(srcW), Int32(srcH), Int32(format), Int32(orientation.rawValue), w, h]
+        if session == nil || key != configKey {
+            // Release everything before allocating replacements to avoid a memory spike.
+            invalidate()
+            if let rot = rot {
+                var rs: VTPixelRotationSession?
+                guard VTPixelRotationSessionCreate(allocator: nil, pixelRotationSessionOut: &rs) == noErr,
+                      let r = rs else { return }
+                VTSessionSetProperty(r, key: kVTPixelRotationPropertyKey_Rotation, value: rot)
+                rotationSession = r
+                guard createPool(width: orientedW, height: orientedH, format: format) else {
+                    invalidate()
+                    return
+                }
+            }
+            guard createSession(width: w, height: h) else {
+                invalidate()
+                return
+            }
+            configKey = key
+            needsKeyframe = true
         }
         guard let session = session else { return }
+
+        var input = source
+        if let r = rotationSession, let pool = pool {
+            var out: CVPixelBuffer?
+            guard CVPixelBufferPoolCreatePixelBuffer(nil, pool, &out) == kCVReturnSuccess, let dst = out,
+                  VTPixelRotationSessionRotateImage(r, source: source, destination: dst) == noErr
+            else { return }
+            input = dst
+        }
 
         let pts = CMTime(value: frameCount, timescale: 30)
         frameCount += 1
 
+        var props: CFDictionary?
+        if needsKeyframe {
+            props = [kVTEncodeFrameOptionKey_ForceKeyFrame: kCFBooleanTrue!] as CFDictionary
+            needsKeyframe = false
+        }
+
         VTCompressionSessionEncodeFrame(
             session,
-            imageBuffer: pixelBuffer,
+            imageBuffer: input,
             presentationTimeStamp: pts,
             duration: CMTime(value: 1, timescale: 30),
-            frameProperties: nil,
+            frameProperties: props,
             infoFlagsOut: nil
         ) { [weak self] status, _, sampleBuffer in
             guard status == noErr, let sampleBuffer = sampleBuffer else { return }
@@ -151,6 +216,11 @@ final class H264Encoder {
             VTCompressionSessionInvalidate(s)
         }
         session = nil
+        if let r = rotationSession { VTPixelRotationSessionInvalidate(r) }
+        rotationSession = nil
+        if pool != nil { CVPixelBufferPoolFlush(pool!, .excessBuffers) }
+        pool = nil
+        configKey = []
     }
 
     deinit { invalidate() }
