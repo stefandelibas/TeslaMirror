@@ -150,6 +150,7 @@ final class LocalStreamServer {
         }
 
         switch path {
+        case "/ws":
             guard let key = headers["sec-websocket-key"],
                   headers["upgrade"]?.lowercased() == "websocket" else {
                 respond(client, status: "400 Bad Request", body: Data())
