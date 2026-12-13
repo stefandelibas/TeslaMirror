@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TeslaMirror</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; object-fit: contain; background: #000; }
+</style>
+</head>
+<body>
+<canvas id="screen"></canvas>
+<script>
+(function () {
+  var canvas = document.getElementById("screen");
+  var ctx = canvas.getContext("2d");
+  var decoder = null;
+  var ws = null;
+  var gotKey = false;
+  var ts = 0;
+
+  function resetDecoder() {
+    if (decoder && decoder.state !== "closed") { try { decoder.close(); } catch (e) {} }
+    gotKey = false;
+    decoder = new VideoDecoder({
+      output: function (frame) {
+        if (canvas.width !== frame.displayWidth || canvas.height !== frame.displayHeight) {
+          canvas.width = frame.displayWidth;
+          canvas.height = frame.displayHeight;
+        }
+        ctx.drawImage(frame, 0, 0);
+        frame.close();
+      },
+      error: function () { resetDecoder(); }
+    });
+    decoder.configure({ codec: "avc1.42E01F", optimizeForLatency: true });
+  }
+
+  // Annex-B IDR access units start with SPS (type 7) / PPS (8) / IDR slice (5).
+  function isKeyframe(bytes) {
+    for (var i = 0; i + 4 < bytes.length && i < 64; i++) {
+      if (bytes[i] === 0 && bytes[i + 1] === 0 && bytes[i + 2] === 0 && bytes[i + 3] === 1) {
+        var t = bytes[i + 4] & 0x1f;
+        if (t === 5 || t === 7) return true;
+      }
+    }
+    return false;
+  }
+
+  function connect() {
+    ws = new WebSocket("ws://" + location.host + "/ws");
+    ws.binaryType = "arraybuffer";
+    ws.onopen = resetDecoder;
+    ws.onmessage = function (ev) {
+      var bytes = new Uint8Array(ev.data);
+      var key = isKeyframe(bytes);
+      if (!gotKey && !key) return;
+      if (!decoder || decoder.state !== "configured") return;
+      gotKey = true;
+      // Drop backlog if the decoder falls behind to keep latency low.
+      if (decoder.decodeQueueSize > 5 && !key) return;
+      try {
+        decoder.decode(new EncodedVideoChunk({
+          type: key ? "key" : "delta",
+          timestamp: (ts += 33333),
+          data: bytes
+        }));
+      } catch (e) { resetDecoder(); }
+    };
+    ws.onclose = function () { setTimeout(connect, 1000); };
+    ws.onerror = function () { try { ws.close(); } catch (e) {} };
+  }
+
+  connect();
+})();
+</script>
+</body>
+</html>
