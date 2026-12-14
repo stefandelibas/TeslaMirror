@@ -1,19 +1,18 @@
 # TeslaMirror
 Tesla Mirror for iOS
 
-Open the app and allow Local Network access when prompted. If the Tesla browser
-cannot connect, check the `LocalStreamServer` messages in the iPhone's Console
-for the listener state. The stream is not authenticated; devices that can
-reach the listener can view the screen.
+Run a compatible HTTPS relay and its Cloudflare Tunnel, then paste the tunnel's
+HTTPS origin into the app. Keep the app open while starting the broadcast so
+the extension can read the URL from its loopback settings server. Open the same
+HTTPS URL in the Tesla browser.
 
-The server attempts to listen on all IPv4 interfaces and separately on
-`bridge100`, if available. It supports up to four concurrent connections;
-slow streaming clients skip frames until the next keyframe.
+The relay must serve `WebViewer/index.html` and its JavaScript assets at the
+origin, accept Annex-B H.264 binary WebSocket messages at `/publish`, and
+forward them to viewer WebSockets at `/ws`. The relay is not included in this
+project. The stream is public and unauthenticated: anyone who can access the
+relay may be able to view it.
 
-The HTTP viewer uses Broadway's bundled JavaScript decoder when WebCodecs is
-unavailable. The video fits within 800x450 (450x800 in portrait), with a
-maximum frame rate of 15 fps; the actual rate may be lower. If
-decoding falls behind, the viewer skips frames until the next keyframe
-(approximately one second) to avoid accumulating latency.
-Actual latency and broadcast-extension memory use depend on the devices and
-should be measured on the target iPhone and Tesla browser.
+The viewer uses WebCodecs when available, falling back to Broadway otherwise.
+The video fits within 800x450 (450x800 in portrait), at up to 15 fps.
+Latency and broadcast-extension memory use must be measured on the target
+iPhone and Tesla browser.

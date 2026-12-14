@@ -57,12 +57,15 @@
     if (decoder && decoder.state !== "closed") { try { decoder.close(); } catch (e) {} }
     decoder = new VideoDecoder({
       output: function (frame) {
-        if (canvas.width !== frame.displayWidth || canvas.height !== frame.displayHeight) {
-          canvas.width = frame.displayWidth;
-          canvas.height = frame.displayHeight;
+        try {
+          if (canvas.width !== frame.displayWidth || canvas.height !== frame.displayHeight) {
+            canvas.width = frame.displayWidth;
+            canvas.height = frame.displayHeight;
+          }
+          ctx.drawImage(frame, 0, 0, canvas.width, canvas.height);
+        } finally {
+          frame.close();
         }
-        ctx.drawImage(frame, 0, 0, canvas.width, canvas.height);
-        frame.close();
       },
       error: function () { resetDecoder(); }
     });
@@ -100,7 +103,7 @@
   }
 
   function connect() {
-    ws = new WebSocket("ws://" + location.host + "/ws");
+    ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
     ws.binaryType = "arraybuffer";
     ws.onopen = resetDecoder;
     ws.onmessage = function (ev) {
@@ -112,7 +115,7 @@
       if (hasWebCodecs) {
         if (!decoder || decoder.state !== "configured") return;
         gotKey = true;
-        if (decoder.decodeQueueSize > 5 && !key) return;
+        if (decoder.decodeQueueSize > 5 && !key) { resetDecoder(); return; }
         try {
           decoder.decode(new EncodedVideoChunk({
             type: key ? "key" : "delta",

@@ -3,25 +3,22 @@ import CoreMedia
 import ImageIO
 
 final class SampleHandler: RPBroadcastSampleHandler {
-    private var server: LocalStreamServer?
+    private var streamer: RelayStreamer?
     private var encoder: H264Encoder?
     private var lastFrameTimestamp: CMTime = .invalid
 
     override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
         lastFrameTimestamp = .invalid
-        let server = LocalStreamServer()
+        let streamer = RelayStreamer()
         let encoder = H264Encoder()
-        encoder.onEncodedFrame = { [weak server] data, isKey in
-            server?.broadcast(data, isKeyframe: isKey)
+        encoder.onEncodedFrame = { [weak streamer] data, isKey in
+            streamer?.broadcast(data, isKeyframe: isKey)
         }
-        do {
-            try server.start()
-        } catch {
-            finishBroadcastWithError(error)
-            return
-        }
-        self.server = server
+        self.streamer = streamer
         self.encoder = encoder
+        streamer.start { [weak self] error in
+            self?.finishBroadcastWithError(error)
+        }
     }
 
     override func processSampleBuffer(_ sampleBuffer: CMSampleBuffer, with sampleBufferType: RPSampleBufferType) {
@@ -50,7 +47,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
     override func broadcastFinished() {
         encoder?.invalidate()
         encoder = nil
-        server?.stop()
-        server = nil
+        streamer?.stop()
+        streamer = nil
     }
 }
