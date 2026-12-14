@@ -20,6 +20,12 @@
 	<string>1.0</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>TeslaMirror needs local network access to stream your screen to your Tesla browser over Personal Hotspot.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_teslamirror._tcp</string>
+	</array>
 	<key>NSExtension</key>
 	<dict>
 		<key>NSExtensionPointIdentifier</key>

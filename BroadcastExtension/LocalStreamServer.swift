@@ -1,6 +1,7 @@
 import Foundation
 import Network
 import CryptoKit
+import os
 
 final class LocalStreamServer {
     private final class Client {
@@ -20,13 +21,29 @@ final class LocalStreamServer {
     private let maxInflight = 2
     private let maxRequestSize = 8 * 1024
     private static let wsGUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+    private static let logger = Logger(subsystem: "com.local.teslamirror", category: "LocalStreamServer")
 
     func start() throws {
         let tcpOptions = NWProtocolTCP.Options()
         tcpOptions.noDelay = true
         let params = NWParameters(tls: nil, tcp: tcpOptions)
         params.allowLocalEndpointReuse = true
+        params.acceptLocalOnly = false
+        params.includePeerToPeer = true
+        params.prohibitedInterfaceTypes = []
         let l = try NWListener(using: params, on: port)
+        l.stateUpdateHandler = { state in
+            switch state {
+            case .ready:
+                Self.logger.info("Stream listener ready on port 8080")
+            case .waiting(let error):
+                Self.logger.warning("Stream listener waiting: \(error.localizedDescription, privacy: .public)")
+            case .failed(let error):
+                Self.logger.error("Stream listener failed: \(error.localizedDescription, privacy: .public)")
+            default:
+                break
+            }
+        }
         l.newConnectionHandler = { [weak self] conn in self?.accept(conn) }
         l.start(queue: queue)
         listener = l
