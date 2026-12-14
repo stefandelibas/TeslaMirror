@@ -6,11 +6,18 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private var server: LocalStreamServer?
     private var encoder: H264Encoder?
     private var lastFrameTimestamp: CMTime = .invalid
+    private var framesPerSecond = StreamSettings.defaultFramesPerSecond
 
     override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
         lastFrameTimestamp = .invalid
+        do {
+            framesPerSecond = try StreamSettings.loadFrameRate()
+        } catch {
+            finishBroadcastWithError(error)
+            return
+        }
         let server = LocalStreamServer()
-        let encoder = H264Encoder()
+        let encoder = H264Encoder(framesPerSecond: framesPerSecond)
         encoder.onEncodedFrame = { [weak server] data, isKey in
             server?.broadcast(data, isKeyframe: isKey)
         }
@@ -33,8 +40,10 @@ final class SampleHandler: RPBroadcastSampleHandler {
             return
         }
         if lastFrameTimestamp.isValid {
-            let elapsed = CMTimeGetSeconds(CMTimeSubtract(pts, lastFrameTimestamp))
-            if elapsed >= 0 && elapsed < 1.0 / 30.0 { return }
+            let elapsed = CMTimeSubtract(pts, lastFrameTimestamp)
+            let minimumInterval = CMTime(value: 1, timescale: framesPerSecond)
+            if elapsed.isNumeric && CMTimeCompare(elapsed, .zero) >= 0 &&
+                CMTimeCompare(elapsed, minimumInterval) < 0 { return }
         }
         lastFrameTimestamp = pts
         var orientation = CGImagePropertyOrientation.up

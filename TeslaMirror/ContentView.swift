@@ -13,6 +13,10 @@ struct BroadcastPicker: UIViewRepresentable {
 }
 
 struct ContentView: View {
+    @State private var framesPerSecond = Int(StreamSettings.defaultFramesPerSecond)
+    @State private var settingsError: String?
+    @State private var canEditFrameRate = false
+
     private let steps = [
         "Enable Personal Hotspot",
         "Connect Tesla Wi-Fi with \"Remain Connected in Drive\"",
@@ -36,6 +40,16 @@ struct ContentView: View {
                 }
             }
 
+            Stepper("Maximum frame rate: \(framesPerSecond) fps", value: $framesPerSecond, in: 1...30)
+                .disabled(!canEditFrameRate)
+            Text("Applies when the next broadcast starts.")
+                .font(.caption)
+            if let settingsError = settingsError {
+                Text(settingsError)
+                    .font(.caption)
+                    .foregroundColor(.red)
+            }
+
             Spacer()
 
             VStack(spacing: 8) {
@@ -49,5 +63,25 @@ struct ContentView: View {
             Spacer()
         }
         .padding(24)
+        .onAppear {
+            do {
+                framesPerSecond = Int(try StreamSettings.loadFrameRate())
+                settingsError = nil
+                canEditFrameRate = true
+            } catch {
+                settingsError = error.localizedDescription
+                canEditFrameRate = false
+            }
+        }
+        .onChange(of: framesPerSecond) { value in
+            guard canEditFrameRate else { return }
+            do {
+                try StreamSettings.saveFrameRate(Int32(value))
+                settingsError = nil
+            } catch {
+                settingsError = error.localizedDescription
+                canEditFrameRate = false
+            }
+        }
     }
 }

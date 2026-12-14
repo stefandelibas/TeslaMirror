@@ -8,6 +8,12 @@ final class H264Encoder {
     /// Called with an Annex-B access unit and whether it is an IDR keyframe.
     var onEncodedFrame: ((Data, Bool) -> Void)?
 
+    private let framesPerSecond: Int32
+
+    init(framesPerSecond: Int32) {
+        self.framesPerSecond = framesPerSecond
+    }
+
     private var session: VTCompressionSession?
     private var rotationSession: VTPixelRotationSession?
     private var pool: CVPixelBufferPool?
@@ -74,9 +80,9 @@ final class H264Encoder {
         set(kVTCompressionPropertyKey_RealTime, kCFBooleanTrue)
         set(kVTCompressionPropertyKey_ProfileLevel, kVTProfileLevel_H264_Baseline_AutoLevel)
         set(kVTCompressionPropertyKey_AllowFrameReordering, kCFBooleanFalse)
-        set(kVTCompressionPropertyKey_MaxKeyFrameInterval, 45 as CFNumber)
-        set(kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration, 1.5 as CFNumber)
-        set(kVTCompressionPropertyKey_ExpectedFrameRate, 30 as CFNumber)
+        set(kVTCompressionPropertyKey_MaxKeyFrameInterval, Int(framesPerSecond) as CFNumber)
+        set(kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration, 1 as CFNumber)
+        set(kVTCompressionPropertyKey_ExpectedFrameRate, Int(framesPerSecond) as CFNumber)
         set(kVTCompressionPropertyKey_AverageBitRate, 1_800_000 as CFNumber)
         set(kVTCompressionPropertyKey_DataRateLimits, [300_000, 1] as CFArray)
         VTCompressionSessionPrepareToEncodeFrames(s)
@@ -139,7 +145,7 @@ final class H264Encoder {
             session,
             imageBuffer: input,
             presentationTimeStamp: presentationTime,
-            duration: CMTime(value: 1, timescale: 30),
+            duration: CMTime(value: 1, timescale: framesPerSecond),
             frameProperties: props,
             infoFlagsOut: nil
         ) { [weak self] status, _, sampleBuffer in
