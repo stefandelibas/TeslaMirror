@@ -16,12 +16,10 @@ targets:
     platform: iOS
     sources:
       - path: TeslaMirror
-      - path: Shared
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.local.teslamirror.app
         INFOPLIST_FILE: TeslaMirror/Info.plist
-        CODE_SIGN_ENTITLEMENTS: TeslaMirror/TeslaMirror.entitlements
     dependencies:
       - target: BroadcastExtension
         embed: true
@@ -31,7 +29,6 @@ targets:
     platform: iOS
     sources:
       - path: BroadcastExtension
-      - path: Shared
       - path: WebViewer/index.html
         buildPhase: resources
       - path: WebViewer/Player.js
@@ -44,4 +41,3 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.local.teslamirror.app.broadcast
         INFOPLIST_FILE: BroadcastExtension/Info.plist
-        CODE_SIGN_ENTITLEMENTS: BroadcastExtension/BroadcastExtension.entitlements

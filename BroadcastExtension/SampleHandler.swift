@@ -6,18 +6,11 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private var server: LocalStreamServer?
     private var encoder: H264Encoder?
     private var lastFrameTimestamp: CMTime = .invalid
-    private var framesPerSecond = StreamSettings.defaultFramesPerSecond
 
     override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
         lastFrameTimestamp = .invalid
-        do {
-            framesPerSecond = try StreamSettings.loadFrameRate()
-        } catch {
-            finishBroadcastWithError(error)
-            return
-        }
         let server = LocalStreamServer()
-        let encoder = H264Encoder(framesPerSecond: framesPerSecond)
+        let encoder = H264Encoder()
         encoder.onEncodedFrame = { [weak server] data, isKey in
             server?.broadcast(data, isKeyframe: isKey)
         }
@@ -41,7 +34,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         }
         if lastFrameTimestamp.isValid {
             let elapsed = CMTimeSubtract(pts, lastFrameTimestamp)
-            let minimumInterval = CMTime(value: 1, timescale: framesPerSecond)
+            let minimumInterval = CMTime(value: 1, timescale: H264Encoder.framesPerSecond)
             if elapsed.isNumeric && CMTimeCompare(elapsed, .zero) >= 0 &&
                 CMTimeCompare(elapsed, minimumInterval) < 0 { return }
         }
