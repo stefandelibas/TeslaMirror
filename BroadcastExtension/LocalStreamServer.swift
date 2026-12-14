@@ -22,7 +22,9 @@ final class LocalStreamServer {
     private static let wsGUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
     func start() throws {
-        let params = NWParameters.tcp
+        let tcpOptions = NWProtocolTCP.Options()
+        tcpOptions.noDelay = true
+        let params = NWParameters(tls: nil, tcp: tcpOptions)
         params.allowLocalEndpointReuse = true
         let l = try NWListener(using: params, on: port)
         l.newConnectionHandler = { [weak self] conn in self?.accept(conn) }

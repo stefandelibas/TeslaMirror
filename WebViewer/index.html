@@ -23,11 +23,26 @@
   var player = null;    // Broadway fallback
   var ws = null;
   var gotKey = false;
+  var waitingForKeyframe = true;
+  var isDecoding = false;
   var ts = 0;
 
   if (!hasWebCodecs) {
-    // Broadway renders into its own canvas; replace the placeholder.
-    player = new Player({ useWorker: true, workerFile: "Decoder.js", webgl: "auto", size: { width: 1280, height: 720 } });
+    // Acknowledge each access unit after all its NALs have been processed.
+    var workerSource = "importScripts(" + JSON.stringify(new URL("Decoder.js", location.href).href) + ");" +
+      "var ackPort; self.addEventListener('message', function(e) {" +
+      "if (e.data.type === 'teslamirror-port') ackPort = e.ports[0];" +
+      "else if (e.data.type === 'teslamirror-frame-done') ackPort.postMessage('done');" +
+      "});";
+    var workerUrl = URL.createObjectURL(new Blob([workerSource], { type: "application/javascript" }));
+    player = new Player({ useWorker: true, workerFile: workerUrl, webgl: "auto", size: { width: 960, height: 540 } });
+    URL.revokeObjectURL(workerUrl);
+    var ackChannel = new MessageChannel();
+    ackChannel.port1.onmessage = function () { isDecoding = false; };
+    player.worker.addEventListener("error", function (event) {
+      console.error("Broadway worker failed:", event.message);
+    });
+    player.worker.postMessage({ type: "teslamirror-port" }, [ackChannel.port2]);
     canvas.parentNode.removeChild(canvas);
     canvas = player.canvas;
     document.body.appendChild(canvas);
@@ -37,6 +52,7 @@
 
   function resetDecoder() {
     gotKey = false;
+    waitingForKeyframe = true;
     if (!hasWebCodecs) return;
     if (decoder && decoder.state !== "closed") { try { decoder.close(); } catch (e) {} }
     decoder = new VideoDecoder({
@@ -105,8 +121,16 @@
           }));
         } catch (e) { resetDecoder(); }
       } else {
+        if (isDecoding) {
+          waitingForKeyframe = true;
+          return;
+        }
+        if (waitingForKeyframe && !key) return;
+        waitingForKeyframe = false;
         gotKey = true;
+        isDecoding = true;
         for (var i = 0; i < nalus.length; i++) player.decode(nalus[i]);
+        player.worker.postMessage({ type: "teslamirror-frame-done" });
       }
     };
     ws.onclose = function () { setTimeout(connect, 1000); };

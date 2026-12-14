@@ -13,13 +13,12 @@ final class H264Encoder {
     private var pool: CVPixelBufferPool?
     private var configKey: [Int32] = []
     private var needsKeyframe = true
-    private var frameCount: Int64 = 0
     private let startCode: [UInt8] = [0x00, 0x00, 0x00, 0x01]
 
-    private let longSide = 1280.0
-    private let shortSide = 720.0
+    private let longSide = 960.0
+    private let shortSide = 540.0
 
-    /// Fits the source into 1280x720 (or 720x1280 for portrait), preserving aspect ratio, even dimensions.
+    /// Fits the source into 960x540 (or 540x960 for portrait), preserving aspect ratio, even dimensions.
     private func targetSize(srcWidth: Int, srcHeight: Int) -> (Int32, Int32) {
         let w = Double(srcWidth), h = Double(srcHeight)
         let portrait = h > w
@@ -75,19 +74,19 @@ final class H264Encoder {
         set(kVTCompressionPropertyKey_RealTime, kCFBooleanTrue)
         set(kVTCompressionPropertyKey_ProfileLevel, kVTProfileLevel_H264_Baseline_AutoLevel)
         set(kVTCompressionPropertyKey_AllowFrameReordering, kCFBooleanFalse)
-        set(kVTCompressionPropertyKey_MaxKeyFrameInterval, 90 as CFNumber)
-        set(kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration, 3 as CFNumber)
+        set(kVTCompressionPropertyKey_MaxKeyFrameInterval, 45 as CFNumber)
+        set(kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration, 1.5 as CFNumber)
         set(kVTCompressionPropertyKey_ExpectedFrameRate, 30 as CFNumber)
-        set(kVTCompressionPropertyKey_AverageBitRate, 2_000_000 as CFNumber)
-        // Peak cap: 2.5 Mbps over one second (bytes, seconds).
-        set(kVTCompressionPropertyKey_DataRateLimits, [2_500_000 / 8, 1] as CFArray)
+        set(kVTCompressionPropertyKey_AverageBitRate, 1_800_000 as CFNumber)
+        set(kVTCompressionPropertyKey_DataRateLimits, [300_000, 1] as CFArray)
         VTCompressionSessionPrepareToEncodeFrames(s)
 
         session = s
         return true
     }
 
-    func encode(_ source: CVPixelBuffer, orientation: CGImagePropertyOrientation = .up) {
+    func encode(_ source: CVPixelBuffer, orientation: CGImagePropertyOrientation = .up,
+                presentationTime: CMTime) {
         let srcW = CVPixelBufferGetWidth(source)
         let srcH = CVPixelBufferGetHeight(source)
         let format = CVPixelBufferGetPixelFormatType(source)
@@ -130,9 +129,6 @@ final class H264Encoder {
             input = dst
         }
 
-        let pts = CMTime(value: frameCount, timescale: 30)
-        frameCount += 1
-
         var props: CFDictionary?
         if needsKeyframe {
             props = [kVTEncodeFrameOptionKey_ForceKeyFrame: kCFBooleanTrue!] as CFDictionary
@@ -142,7 +138,7 @@ final class H264Encoder {
         VTCompressionSessionEncodeFrame(
             session,
             imageBuffer: input,
-            presentationTimeStamp: pts,
+            presentationTimeStamp: presentationTime,
             duration: CMTime(value: 1, timescale: 30),
             frameProperties: props,
             infoFlagsOut: nil
