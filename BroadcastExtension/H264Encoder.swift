@@ -17,10 +17,10 @@ final class H264Encoder {
     private var needsKeyframe = true
     private let startCode: [UInt8] = [0x00, 0x00, 0x00, 0x01]
 
-    private let longSide = 960.0
-    private let shortSide = 540.0
+    private let longSide = 800.0
+    private let shortSide = 450.0
 
-    /// Fits the source into 960x540 (or 540x960 for portrait), preserving aspect ratio, even dimensions.
+    /// Fits the source into 800x450 (or 450x800 for portrait), preserving aspect ratio, even dimensions.
     private func targetSize(srcWidth: Int, srcHeight: Int) -> (Int32, Int32) {
         let w = Double(srcWidth), h = Double(srcHeight)
         let portrait = h > w

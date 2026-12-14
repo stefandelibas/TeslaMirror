@@ -35,7 +35,7 @@
       "else if (e.data.type === 'teslamirror-frame-done') ackPort.postMessage('done');" +
       "});";
     var workerUrl = URL.createObjectURL(new Blob([workerSource], { type: "application/javascript" }));
-    player = new Player({ useWorker: true, workerFile: workerUrl, webgl: "auto", size: { width: 960, height: 540 } });
+    player = new Player({ useWorker: true, workerFile: workerUrl, webgl: "auto", size: { width: 800, height: 450 } });
     URL.revokeObjectURL(workerUrl);
     var ackChannel = new MessageChannel();
     ackChannel.port1.onmessage = function () { isDecoding = false; };
